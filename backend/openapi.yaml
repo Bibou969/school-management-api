@@ -1,0 +1,595 @@
+
+openapi: 3.0.3
+
+info:
+  title: API Gestion École & Formations
+  version: 1.0.0
+  description: >
+    API REST de gestion des étudiants, formateurs, formations,
+    inscriptions, authentification JWT, génération IA et paiement HMAC-SHA256.
+
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Serveur local
+
+tags:
+  - name: Authentification
+  - name: Étudiants
+  - name: Formateurs
+  - name: Cours
+  - name: Inscriptions
+  - name: Paiements
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+
+    Student:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Randriamiadana Kennedy
+        email:
+          type: string
+          format: email
+          example: ken47@ecole.test
+        phone:
+          type: string
+          nullable: true
+          example: "0374852178"
+
+    StudentInput:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+          example: Randriamiadana Kennedy
+        email:
+          type: string
+          format: email
+          example: ken47@ecole.test
+        phone:
+          type: string
+          example: "0374852178"
+
+    Instructor:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Davidson Boukou
+        email:
+          type: string
+          format: email
+          example: boukou@ecole.test
+        specialty:
+          type: string
+          example: Développement Web
+
+    InstructorInput:
+      type: object
+      required:
+        - name
+        - email
+        - specialty
+      properties:
+        name:
+          type: string
+          example: Davidson Boukou
+        email:
+          type: string
+          format: email
+          example: boukou@ecole.test
+        specialty:
+          type: string
+          example: Développement Web
+
+    Course:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Développement Web avec React
+        description:
+          type: string
+          example: Formation pratique en développement Web.
+        ai_description:
+          type: string
+          nullable: true
+        price:
+          type: number
+          example: 150000
+        duration_hours:
+          type: integer
+          example: 40
+        instructor_id:
+          type: integer
+          example: 1
+
+    CourseInput:
+      type: object
+      required:
+        - title
+        - instructor_id
+      properties:
+        title:
+          type: string
+          example: Développement Web avec React
+        description:
+          type: string
+          example: Formation pratique en développement Web.
+        price:
+          type: number
+          example: 150000
+        duration_hours:
+          type: integer
+          example: 40
+        instructor_id:
+          type: integer
+          example: 1
+
+    EnrollmentInput:
+      type: object
+      required:
+        - student_id
+        - course_id
+      properties:
+        student_id:
+          type: integer
+          example: 1
+        course_id:
+          type: integer
+          example: 1
+        status:
+          type: string
+          enum: [pending, active, completed]
+          default: pending
+        payment_status:
+          type: string
+          enum: [unpaid, paid]
+          default: unpaid
+
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        data:
+          nullable: true
+          example: null
+        message:
+          type: string
+          example: Erreur de validation
+
+security:
+  - bearerAuth: []
+
+paths:
+
+  /auth/login:
+    post:
+      tags:
+        - Authentification
+      security: []
+      summary: Connexion utilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: admin@ecole.test
+                password:
+                  type: string
+                  format: password
+                  example: password123
+      responses:
+        '200':
+          description: Connexion réussie
+        '401':
+          description: Identifiants incorrects
+        '422':
+          description: Données invalides
+
+  /students:
+    get:
+      tags:
+        - Étudiants
+      summary: Liste paginée des étudiants
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: perPage
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Liste des étudiants
+        '401':
+          description: Authentification nécessaire
+
+    post:
+      tags:
+        - Étudiants
+      summary: Ajouter un étudiant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentInput'
+      responses:
+        '201':
+          description: Étudiant créé
+        '409':
+          description: Adresse email déjà utilisée
+        '422':
+          description: Données invalides
+
+  /students/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+
+    get:
+      tags:
+        - Étudiants
+      summary: Consulter un étudiant
+      responses:
+        '200':
+          description: Détail de l'étudiant
+        '404':
+          description: Étudiant introuvable
+
+    put:
+      tags:
+        - Étudiants
+      summary: Modifier un étudiant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentInput'
+      responses:
+        '200':
+          description: Étudiant modifié
+        '404':
+          description: Étudiant introuvable
+        '422':
+          description: Données invalides
+
+    delete:
+      tags:
+        - Étudiants
+      summary: Supprimer un étudiant
+      responses:
+        '200':
+          description: Étudiant supprimé
+        '404':
+          description: Étudiant introuvable
+
+  /instructors:
+    get:
+      tags:
+        - Formateurs
+      summary: Liste des formateurs
+      responses:
+        '200':
+          description: Liste des formateurs
+
+    post:
+      tags:
+        - Formateurs
+      summary: Ajouter un formateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstructorInput'
+      responses:
+        '201':
+          description: Formateur créé
+        '409':
+          description: Email déjà utilisé
+        '422':
+          description: Données invalides
+
+  /instructors/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+
+    get:
+      tags:
+        - Formateurs
+      summary: Consulter un formateur
+      responses:
+        '200':
+          description: Détail du formateur
+        '404':
+          description: Formateur introuvable
+
+    put:
+      tags:
+        - Formateurs
+      summary: Modifier un formateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstructorInput'
+      responses:
+        '200':
+          description: Formateur modifié
+        '404':
+          description: Formateur introuvable
+
+    delete:
+      tags:
+        - Formateurs
+      summary: Supprimer un formateur
+      responses:
+        '200':
+          description: Formateur supprimé
+        '404':
+          description: Formateur introuvable
+
+  /courses:
+    get:
+      tags:
+        - Cours
+      summary: Liste des formations
+      responses:
+        '200':
+          description: Liste des formations
+
+    post:
+      tags:
+        - Cours
+      summary: Créer une formation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseInput'
+      responses:
+        '201':
+          description: Formation créée
+        '404':
+          description: Formateur introuvable
+        '422':
+          description: Données invalides
+
+  /courses/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+
+    get:
+      tags:
+        - Cours
+      summary: Consulter une formation
+      responses:
+        '200':
+          description: Détail de la formation
+        '404':
+          description: Formation introuvable
+
+    put:
+      tags:
+        - Cours
+      summary: Modifier une formation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseInput'
+      responses:
+        '200':
+          description: Formation modifiée
+        '404':
+          description: Formation introuvable
+        '422':
+          description: Données invalides
+
+    delete:
+      tags:
+        - Cours
+      summary: Supprimer une formation
+      responses:
+        '200':
+          description: Formation supprimée
+        '404':
+          description: Formation introuvable
+
+  /courses/{id}/generate:
+    post:
+      tags:
+        - Cours
+      summary: Générer une description de formation par IA
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Description générée
+        '404':
+          description: Formation introuvable
+        '500':
+          description: Erreur de génération IA
+
+  /enrollments:
+    get:
+      tags:
+        - Inscriptions
+      summary: Liste paginée des inscriptions
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: perPage
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, active, completed]
+        - in: query
+          name: payment_status
+          schema:
+            type: string
+            enum: [unpaid, paid]
+      responses:
+        '200':
+          description: Liste des inscriptions
+
+    post:
+      tags:
+        - Inscriptions
+      summary: Inscrire un étudiant à une formation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentInput'
+      responses:
+        '201':
+          description: Inscription créée
+        '404':
+          description: Étudiant ou formation introuvable
+        '409':
+          description: Inscription déjà existante
+        '422':
+          description: Données invalides
+
+  /enrollments/{id}:
+    get:
+      tags:
+        - Inscriptions
+      summary: Consulter une inscription
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Détail de l'inscription
+        '404':
+          description: Inscription introuvable
+
+  /enrollments/{id}/complete:
+    patch:
+      tags:
+        - Inscriptions
+      summary: Terminer une inscription
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Inscription terminée
+        '404':
+          description: Inscription introuvable
+
+  /webhooks/payment:
+    post:
+      tags:
+        - Paiements
+      security: []
+      summary: Webhook de paiement signé HMAC-SHA256
+      parameters:
+        - in: header
+          name: X-Webhook-Signature
+          required: true
+          schema:
+            type: string
+            example: sha256=signature_hexadecimale
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - event
+                - enrollment_id
+              properties:
+                event:
+                  type: string
+                  example: payment.succeeded
+                enrollment_id:
+                  type: integer
+                  example: 1
+                status:
+                  type: string
+                  enum: [paid, failed, refunded]
+                  example: paid
+      responses:
+        '200':
+          description: Webhook traité
+        '400':
+          description: Payload invalide
+        '401':
+          description: Signature invalide
+        '404':
+          description: Inscription introuvable
