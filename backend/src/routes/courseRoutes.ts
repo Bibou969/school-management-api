@@ -1,7 +1,10 @@
 
 import { Router } from 'express';
 
-import { summarizeCourse } from '../controllers/aiController';
+import {
+  summarizeCourse,
+  getCourseDescription,
+} from '../controllers/aiController';
 
 import {
   createCourse,
@@ -23,6 +26,7 @@ const router = Router();
 
 // Routes publiques
 router.get('/', listCourses);
+router.get('/:id/description', getCourseDescription);
 router.get('/:id', getCourse);
 
 // Routes protégées
@@ -42,7 +46,11 @@ router.put(
 
 router.delete('/:id', requireAuth, deleteCourse);
 
-// Génération IA
-router.post('/:id/generate', requireAuth, summarizeCourse);
+// Génération réelle de description IA
+router.post(
+  '/:id/generate-description',
+  requireAuth,
+  summarizeCourse
+);
 
 export default router;

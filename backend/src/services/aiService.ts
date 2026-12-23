@@ -1,3 +1,4 @@
+
 import { env } from '../config/env';
 import { AppError } from '../utils/errors';
 
@@ -10,14 +11,19 @@ export interface CourseSummaryInput {
   instructor_name?: string | null;
 }
 
-export async function generateCourseSummary(course: CourseSummaryInput): Promise<string> {
+export async function generateCourseSummary(
+  course: CourseSummaryInput
+): Promise<string> {
   if (!env.openaiApiKey) {
-    return `${course.title} (${course.duration_hours}h, ${course.price}€) : formation animée par ${
-      course.instructor_name || 'un formateur'
-    }. ${course.description || 'Programme pratique orienté backend et architecture.'}`;
+    throw new AppError(
+      'OPENAI_API_KEY manquante. Configurez votre clé Gemini dans le fichier .env.',
+      503
+    );
   }
 
-  const endpoint = `${env.openaiBaseUrl.replace(/\/$/, '')}/chat/completions`;
+  const endpoint =
+    `${env.openaiBaseUrl.replace(/\/$/, '')}/chat/completions`;
+
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -30,15 +36,21 @@ export async function generateCourseSummary(course: CourseSummaryInput): Promise
         {
           role: 'system',
           content:
-            'Tu es un assistant pédagogique. Rédige un résumé clair, concis et attractif en français.',
+            'Tu es un assistant pédagogique. Rédige une description professionnelle, claire et attractive en français.',
         },
         {
           role: 'user',
-          content: `Résume cette formation en 3 à 4 phrases :\nTitre: ${course.title}\nFormateur: ${
-            course.instructor_name || 'Non précisé'
-          }\nDurée: ${course.duration_hours}h\nPrix: ${course.price}€\nDescription: ${
-            course.description || 'Aucune description'
-          }`,
+          content: `
+Rédige une description détaillée de cette formation :
+
+Titre : ${course.title}
+Formateur : ${course.instructor_name || 'Non précisé'}
+Durée : ${course.duration_hours} heures
+Prix : ${course.price} €
+Description initiale : ${course.description || 'Aucune description'}
+
+Présente les objectifs, les compétences acquises et le public cible.
+          `,
         },
       ],
       temperature: 0.4,
@@ -46,14 +58,24 @@ export async function generateCourseSummary(course: CourseSummaryInput): Promise
   });
 
   if (!response.ok) {
-    const text = await response.text();
-    throw new AppError(`Erreur fournisseur IA (${response.status}): ${text}`, 502);
+    const errorText = await response.text();
+
+    throw new AppError(
+      `Erreur fournisseur IA (${response.status}): ${errorText}`,
+      502
+    );
   }
 
   const data = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{
+      message?: {
+        content?: string;
+      };
+    }>;
   };
+
   const content = data.choices?.[0]?.message?.content?.trim();
+
   if (!content) {
     throw new AppError('Réponse IA vide', 502);
   }
